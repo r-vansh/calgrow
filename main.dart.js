@@ -101376,7 +101376,7 @@ if(o!=null)d.push("7-day average over "+p.length+" logged days: "+o.k(0)+".")
 if(c.$2("mood","")!=null)d.push("Latest mood valence (-1..1): "+A.o(c.$2("mood",""))+".")
 if(c.$2("sleep","h")!=null)d.push("Latest sleep: "+A.o(c.$2("sleep","h"))+".")
 if(c.$2("weight","kg")!=null)d.push("Latest weight: "+A.o(c.$2("weight","kg"))+".")
-return'You are Sync.D, a warm, concise nutrition and wellbeing companion inside a calorie journal app. Answer in at most 4 short sentences, use metric units and know Indian food well. You cannot log food yourself; if the user wants to log, tell them to type it like "2 roti and dal for lunch". You are not a doctor: for medical worries, suggest seeing one.\n\nFacts about the user:\n'+B.b.b0(d,"\n")},
+return'You are CalGrow, a warm, concise nutrition and wellbeing companion inside a calorie journal app. Answer in at most 4 short sentences, use metric units and know Indian food well. You cannot log food yourself; if the user wants to log, tell them to type it like "2 roti and dal for lunch". You are not a doctor: for medical worries, suggest seeing one.\n\nFacts about the user:\n'+B.b.b0(d,"\n")},
 aoa(b0,b1){var s,r,q,p,o,n,m,l,k,j,i,h,g,f,e,d,c,b,a,a0,a1,a2,a3,a4,a5,a6,a7,a8=this,a9=b1.c
 if(a9==null)a9=A.aOt(new A.aP(Date.now(),0,!1))
 s=A.b([],t.lJ)
@@ -102474,7 +102474,7 @@ break
 case"system":s=B.Ek
 break
 default:s=B.a7l
-break}return new A.t5(b.b?B.Ny:new A.p9(this.a.a.c,!1,null),"Sync.D",r,q,s,!1,null)},
+break}return new A.t5(b.b?B.Ny:new A.p9(this.a.a.c,!1,null),"CalGrow",r,q,s,!1,null)},
 $S:643}
 A.tf.prototype={
 J(){return"Mode."+this.b}}
@@ -105579,7 +105579,7 @@ $1(a){var s,r,q,p,o,n,m=null,l=t.K.a(A.B(a).c.h(0,A.aD(t.T)))
 l.toString
 s=A.bC(a)
 r=t.p
-q=A.aJ(A.b([B.cA,B.G6,B.k9,A.H("Sync.D",m,m,m,m,s.gd1().bp(22),m,m,m)],r),B.p,m,B.i,B.j,0,m,m)
+q=A.aJ(A.b([B.cA,B.G6,B.k9,A.H("CalGrow",m,m,m,m,s.gd1().bp(22),m,m,m)],r),B.p,m,B.i,B.j,0,m,m)
 p=this.a
 o=B.f.be(B.b.ff(B.mZ,p.d),0,9)
 n=A.F(l.w,l.c,0.8)
@@ -106850,7 +106850,7 @@ s=b3.gex().GL()
 r=new A.aCN(b3,b6,b5)
 q=new A.aCQ(b3,b6,b5)
 p=b5.gk0()
-o=A.H("Sync.D",b4,b4,b4,b4,p.bp(48),b4,b4,b4)
+o=A.H("CalGrow",b4,b4,b4,b4,p.bp(48),b4,b4,b4)
 n=b5.gd1()
 m=b6.e
 l=A.H("Your food, mood and body,\nin one calm place.",b4,b4,b4,b4,n.a1q(m,22,A.b([new A.fm("wght",500),new A.fm("opsz",14)],t.uf)),B.be,b4,b4)
@@ -107115,9 +107115,9 @@ l=m?j:o.gatJ()
 l=A.b([new A.Cp(B.aa0,l,j,j,j,j,B.r,j,!1,j,!0,j,A.H(m?"Testing\u2026":"Test connection",j,j,j,j,j,j,j,j),j),B.du],n)
 m=o.e
 if(m!=null)l.push(A.aU(A.H(m,j,j,j,j,q,j,j,j),1))
-i=d.$2("Assistant (free, local)",A.ap(A.b([p,i,B.cB,A.aJ(l,B.p,j,B.i,B.j,0,j,j),B.d4,A.H("Sync.D can talk to colibri (github.com/JustVugg/colibri), which runs open models on your own PC with no API key. On Windows: download colibri, run START-HERE.bat, then keep \u201ccoli serve\u201d running. On a phone, use your PC\u2019s address, e.g. http://192.168.1.20:8000/v1. Ollama and LM Studio work too. Food logging always stays offline and exact; the model answers the questions the Log can\u2019t.",j,j,j,j,q.M6(1.4),j,j,j),B.cB],n),B.t,j,B.i,B.j,0,B.n))
+i=d.$2("Assistant (free, local)",A.ap(A.b([p,i,B.cB,A.aJ(l,B.p,j,B.i,B.j,0,j,j),B.d4,A.H("CalGrow can talk to colibri (github.com/JustVugg/colibri), which runs open models on your own PC with no API key. On Windows: download colibri, run START-HERE.bat, then keep \u201ccoli serve\u201d running. On a phone, use your PC\u2019s address, e.g. http://192.168.1.20:8000/v1. Ollama and LM Studio work too. Food logging always stays offline and exact; the model answers the questions the Log can\u2019t.",j,j,j,j,q.M6(1.4),j,j,j),B.cB],n),B.t,j,B.i,B.j,0,B.n))
 p=A.H("Load a sample week",j,j,j,j,e,j,j,j)
-return A.ff(A.cf(new A.dq(B.GI,A.ap(A.b([a,B.dw,new A.ev(r,B.bb,j),c,a1,a0,i,d.$2("Data",A.ap(A.b([A.aOl(!1,B.a7,j,j,!0,j,j,j,!0,j,B.Oy,j,j,j,j,o.a.d,!1,j,j,j,j,j,j,p,j,j),A.aOl(!1,B.a7,j,j,!0,j,j,j,!0,j,B.rJ,j,j,j,j,o.gar0(),!1,j,j,j,j,j,j,A.H("Reset all data",j,j,j,j,e.aG(B.dW),j,j,j),j,j)],n),B.p,j,B.i,B.j,0,B.n)),B.dw,A.H("Sync.D keeps everything on this device. Nothing is uploaded.",j,j,j,j,q.aG(s.f),B.be,j,j)],n),B.aH,j,B.i,B.j,0,B.n),j),j,j),j,B.qO,j,B.W)},
+return A.ff(A.cf(new A.dq(B.GI,A.ap(A.b([a,B.dw,new A.ev(r,B.bb,j),c,a1,a0,i,d.$2("Data",A.ap(A.b([A.aOl(!1,B.a7,j,j,!0,j,j,j,!0,j,B.Oy,j,j,j,j,o.a.d,!1,j,j,j,j,j,j,p,j,j),A.aOl(!1,B.a7,j,j,!0,j,j,j,!0,j,B.rJ,j,j,j,j,o.gar0(),!1,j,j,j,j,j,j,A.H("Reset all data",j,j,j,j,e.aG(B.dW),j,j,j),j,j)],n),B.p,j,B.i,B.j,0,B.n)),B.dw,A.H("CalGrow saves entries on this device and syncs them when signed in.",j,j,j,j,q.aG(s.f),B.be,j,j)],n),B.aH,j,B.i,B.j,0,B.n),j),j,j),j,B.qO,j,B.W)},
 $S:753}
 A.aEl.prototype={
 $2(a,b){var s=null
@@ -107381,7 +107381,7 @@ q=A.aQN(n)
 return new A.c6(A.cb(o,A.aJ(A.b([A.cA(p.c,s,o,17),B.cA,A.H(p.d,o,o,o,o,A.bC(a).gbn().aG(s),o,o,o)],t.p),B.p,o,B.i,B.au,0,o,o),B.r,o,o,new A.bE(n.c,o,o,r,q,o,B.X),o,o,o,B.MD,o,o,o),p.e,o,o)}}
 A.AF.prototype={
 E(a){var s=this.c
-return A.Qy("assets/brand/icon.png",B.J,null,B.c7,null,s,"Sync.D",s)}}
+return A.Qy("assets/brand/icon.png",B.J,null,B.c7,null,s,"CalGrow",s)}}
 A.ain.prototype={
 $2(a,b){return a+b},
 $S:765}
