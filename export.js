@@ -1,0 +1,34 @@
+function exportData(db,cats,type){
+ const journal=JSON.parse(localStorage.getItem('morsel_journal.json')||'null');
+ const guide={dates:'Local YYYY-MM-DD or YYYY-MM. Journal timestamps as recorded.',money:'INR. eN = spending, bN = budget, N indexes categories from zero.',categories:cats,habits:['Breakfast before scrolling','Packed snack','Social contact','Evening hygiene'],nutrition:'kcal = energy, p/c/f = protein/carbs/fat in grams. Daily totals can include journal foods. Do not add both.',csv:'Blank means missing. Spreadsheet formula text is escaped. JSON retains original values.'};
+ const tables={};
+ function add(k,row){(tables[k]??=[]).push(row)}
+ for(const [date,r] of Object.entries(db).sort()){
+  if(date.length===10&&Object.keys(r).length){
+   add('daily',{date,weight_kg:r.kg,sleep_hours:r.sleep,mood:r.mood,meal_count:r.meals,energy_kcal:r.kcal,protein_g:r.protein,water_ml:r.water,screen_minutes:r.screen,breakfast_before_scrolling:r.h0,packed_snack:r.h1,social_contact:r.h2,evening_hygiene:r.h3,notes:r.note,food_and_digestion:r.food});
+   if([r.work,r.min,r.km,r.effort,r.sets,r.skills].some(Boolean))add('training',{date,session:r.work,duration_minutes:r.min,distance_km:r.km,effort:r.effort,sets:r.sets,practice:r.skills});
+   cats.forEach((category,i)=>{let amount=r['e'+i];if(amount!=null&&amount!=='')add('expenses',{date,category,amount_inr:amount,day_notes:r.receipt})});
+  }else if(date.length===7){
+   add('monthly',{month:date,income_inr:r.income,savings_goal_inr:r.goal,chest_cm:r.Chest,waist_cm:r.Waist,arm_cm:r.Arm,thigh_cm:r.Thigh,calf_cm:r.Calf,photo_reference:r.photo,goals:r.goaltext,hobbies:r.hobby});
+   cats.forEach((category,i)=>add('budget',{month:date,category,budget_inr:r['b'+i]}));
+  }
+ }
+ for(const [date,r] of Object.entries(journal?.days||{}).sort()){
+  for(const e of r.entries||[])add('foods',{date,id:e.id,timestamp:e.at,meal:e.meal,name:e.name,food_id:e.foodId,quantity:e.qty,unit:e.unit,grams:e.g,energy_kcal:e.n?.kcal,protein_g:e.n?.p,carbs_g:e.n?.c,fat_g:e.n?.f});
+  for(const m of r.messages||[])add('messages',{date,id:m.id,timestamp:m.at,role:m.role,text:m.text,entry_ids:m.entries?.join('|')});
+ }
+ for(const s of journal?.samples||[])add('metrics',{id:s.id,timestamp:s.at,metric:s.k,value:s.v,metadata:JSON.stringify(s.m)});
+ const json=type==='json',rows=tables[type];
+ if(!json&&!rows)return alert('No entries in this category yet.');
+ function cell(v){
+  let t=String(v??'');
+  if(/^\s*[=+@-]/.test(t)&&!Number.isFinite(Number(t)))t="'"+t;
+  return '"'+t.replaceAll('"','""')+'"';
+ }
+ const data=json?JSON.stringify({version:1,exportedAt:new Date().toISOString(),timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,guide,db,journal,tables},null,2):
+  '\uFEFF'+[Object.keys(rows[0]),...rows.map(Object.values)].map(row=>row.map(cell).join(',')).join('\r\n');
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([data],{type:json?'application/json':'text/csv;charset=utf-8'}));
+ a.download='CalGrow-'+type+'-'+new Date().toISOString().slice(0,10)+(json?'.json':'.csv');
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+}
