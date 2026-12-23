@@ -16,8 +16,6 @@ async function database(name,value,version){
  return next;
 }
 async function login(){
- const bar=document.createElement('div');
- bar.style.cssText='padding:8px;display:flex;align-items:center;gap:10px;justify-content:space-between;background:#e7efdf;color:#143d32;border-radius:12px;font:14px system-ui';
  const session=client?(await client.auth.getSession()).data.session:null;
  function switchCache(owner){
   const previous=get('calgrow-owner');
@@ -37,18 +35,7 @@ async function login(){
    badge.onclick=()=>{localStorage.removeItem('calgrow-guest');location.assign('./')};
    window.startApp();return;
   }
-  badge.remove();
-  document.body.replaceChildren(bar);
-  bar.style.cssText+=';margin:20vh auto;max-width:360px;display:block;padding:24px;font:16px system-ui;';
-  bar.innerHTML='<h1>CalGrow</h1><p>Sign in to open your private daily log.</p><button style="padding:12px">Continue with Google</button><button id="guest" style="padding:12px;margin-top:12px">Use this device only</button><p role="alert"></p>';
-  document.getElementById('guest').onclick=()=>{localStorage.setItem('calgrow-guest','yes');location.reload()};
-  if(get('calgrow-owner')==='guest')bar.lastElementChild.textContent='Local entries stay separate. Export a JSON backup in device mode to restore after sign-in.';
-  bar.querySelector('button').onclick=async()=>{
-   const settings=await fetch(config.url+'/auth/v1/settings',{headers:{apikey:config.key}}).then(r=>r.json()).catch(()=>null);
-   if(!settings?.external?.google){bar.lastElementChild.textContent='Google sign-in is not enabled yet. Use device mode to log and export entries.';return}
-   const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:new URL('./',location.href).href}});
-   if(error)bar.lastElementChild.textContent=error.message;
-  };
+  showLogin();
   return;
  }
  user=session.user.id;
@@ -62,5 +49,6 @@ async function login(){
   };
  show('Connecting…');sync();
 }
+
 
 

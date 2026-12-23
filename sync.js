@@ -60,9 +60,10 @@ Storage.prototype.setItem=function(k,v){
   timer=setTimeout(()=>busy?dirty=true:sync(),350);
  }
 };
-login().catch(()=>show('Sign-in failed · reload'));
+login().catch(()=>showLogin('Couldn’t open your session. Please try signing in again.'));
 setInterval(()=>{if(!document.hidden)sync()},12000);
 document.addEventListener('visibilitychange',sync);
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+
 
 
