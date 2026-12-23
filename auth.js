@@ -1,5 +1,10 @@
 const client=window.config?createClient(config.url,config.key,{auth:{flowType:'pkce',storageKey:'calgrow-auth'}}):null;
 let user;
+async function versions(){
+ const {data,error}=await client.from('calgrow_logs').select('kind,version').eq('owner_id',user);
+ if(error)throw error;
+ return Object.fromEntries(data.map(row=>[row.kind,row.version]));
+}
 async function database(name,value,version){
  const table=client.from('calgrow_logs');
  const filter=q=>q.eq('owner_id',user).eq('kind',name);

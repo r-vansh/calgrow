@@ -14,7 +14,7 @@ function exportData(db,cats,type){
  const totals={};
  for(const s of journal?.samples||[]){
   const date=s.at.slice(0,10);
-  if(s.k==='workout')add('training',{date,session:s.m?.name||s.m?.type,duration_minutes:s.m?.min,distance_km:s.m?.km,effort:s.m?.effort,sets:JSON.stringify(s.m?.sets),practice:JSON.stringify(s.m)});
+  if(s.k==='workout')add('training',{date,session:s.m?.name||s.m?.type,duration_minutes:s.m?.min,active_kcal:s.v,rest_minutes:s.m?.restMin,session_effort:s.m?.sessionEffort,distance_km:s.m?.km,effort:s.m?.effort,sets:JSON.stringify(s.m?.sets),practice:JSON.stringify(s.m)});
   if(s.k==='waist')(merged[date.slice(0,7)]??={}).Waist=s.v;
   if(!['water','weight','sleep','mood'].includes(s.k))continue;
   const row=merged[date]??={};
@@ -24,7 +24,7 @@ function exportData(db,cats,type){
  for(const [date,r] of Object.entries(merged).sort()){
   if(date.length===10&&Object.keys(r).length){
    add('daily',{date,weight_kg:r.kg,sleep_hours:r.sleep,mood:r.mood,meal_count:r.meals,energy_kcal:r.kcal,protein_g:r.protein,water_ml:r.water,screen_minutes:r.screen,breakfast_before_scrolling:r.h0,packed_snack:r.h1,social_contact:r.h2,evening_hygiene:r.h3,notes:r.note,food_and_digestion:r.food});
-   if([r.work,r.min,r.km,r.effort,r.sets,r.skills].some(Boolean))add('training',{date,session:r.work,duration_minutes:r.min,distance_km:r.km,effort:r.effort,sets:r.sets,practice:r.skills});
+   if([r.work,r.min,r.km,r.effort,r.sets,r.skills].some(Boolean))add('training',{date,session:r.work,duration_minutes:r.min,active_kcal:null,rest_minutes:null,session_effort:null,distance_km:r.km,effort:r.effort,sets:r.sets,practice:r.skills});
    cats.forEach((category,i)=>{let amount=r['e'+i];if(amount!=null&&amount!=='')add('expenses',{date,category,amount_inr:amount,day_notes:r.receipt})});
   }else if(date.length===7){
    add('monthly',{month:date,income_inr:r.income,savings_goal_inr:r.goal,chest_cm:r.Chest,waist_cm:r.Waist,arm_cm:r.Arm,thigh_cm:r.Thigh,calf_cm:r.Calf,photo_reference:r.photo,goals:r.goaltext,hobbies:r.hobby});
@@ -32,7 +32,7 @@ function exportData(db,cats,type){
   }
  }
  for(const [date,r] of Object.entries(journal?.days||{}).sort()){
-  for(const e of r.entries||[])add('foods',{date,id:e.id,timestamp:e.at,meal:e.meal,name:e.name,food_id:e.foodId,quantity:e.qty,unit:e.unit,grams:e.g,energy_kcal:e.n?.kcal,protein_g:e.n?.p,carbs_g:e.n?.c,fat_g:e.n?.f});
+  for(const e of r.entries||[])add('foods',{date,id:e.id,timestamp:e.at,meal:e.meal,name:e.name,food_id:e.foodId,quantity:e.qty,unit:e.unit,grams:e.g,energy_kcal:e.n?.kcal,protein_g:e.n?.p,carbs_g:e.n?.c,fat_g:e.n?.f,source:e.source,recipe:e.recipe});
   for(const m of r.messages||[])add('messages',{date,id:m.id,timestamp:m.at,role:m.role,text:m.text,entry_ids:m.entries?.join('|')});
  }
  for(const s of journal?.samples||[])add('metrics',{id:s.id,timestamp:s.at,metric:s.k,value:s.v,metadata:JSON.stringify(s.m)});
