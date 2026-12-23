@@ -55,16 +55,12 @@ async function login(){
  switchCache(user);
  client.auth.onAuthStateChange((event,s)=>{if(!s||s.user.id!==user)location.reload()});
  if(location.search.includes('code='))history.replaceState(null,'',location.pathname);
- if(document.querySelector('header')){
-  document.body.prepend(bar);
-  bar.textContent=session.user.email;
-  const out=document.createElement('button');out.textContent='Sign out';bar.append(out);
-  out.onclick=async()=>{
-   if(busy||collision||!badge.textContent.startsWith('Synced'))return alert('Wait for sync or resolve your conflict first.');
+ window.calgrowAccount=session.user.email;
+ window.signOutCalGrow=async()=>{   if(busy||collision||!badge.textContent.startsWith('Synced'))return alert('Wait for sync or resolve your conflict first.');
    for(const k of Object.values(keys))for(const suffix of ['','.sync','.conflict'])localStorage.removeItem(k+suffix);
    await client.auth.signOut({scope:'local'});
   };
- }
  show('Connecting…');sync();
 }
+
 

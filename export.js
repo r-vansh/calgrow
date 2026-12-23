@@ -3,7 +3,25 @@ function exportData(db,cats,type){
  const guide={dates:'Local YYYY-MM-DD or YYYY-MM. Journal timestamps as recorded.',money:'INR. eN = spending, bN = budget, N indexes categories from zero.',categories:cats,habits:['Breakfast before scrolling','Packed snack','Social contact','Evening hygiene'],nutrition:'kcal = energy, p/c/f = protein/carbs/fat in grams. Daily totals can include journal foods. Do not add both.',csv:'Blank means missing. Spreadsheet formula text is escaped. JSON retains original values.'};
  const tables={};
  function add(k,row){(tables[k]??=[]).push(row)}
- for(const [date,r] of Object.entries(db).sort()){
+ const merged=structuredClone(db);
+ for(const [date,day] of Object.entries(journal?.days||{})){
+  if(!day.entries?.length)continue;
+  const row=merged[date]??={};
+  row.kcal=day.entries.reduce((a,e)=>a+e.n.kcal,0);
+  row.protein=day.entries.reduce((a,e)=>a+e.n.p,0);
+  row.meals=new Set(day.entries.map(e=>e.meal)).size;
+ }
+ const totals={};
+ for(const s of journal?.samples||[]){
+  const date=s.at.slice(0,10);
+  if(s.k==='workout')add('training',{date,session:s.m?.name||s.m?.type,duration_minutes:s.m?.min,distance_km:s.m?.km,effort:s.m?.effort,sets:JSON.stringify(s.m?.sets),practice:JSON.stringify(s.m)});
+  if(s.k==='waist')(merged[date.slice(0,7)]??={}).Waist=s.v;
+  if(!['water','weight','sleep','mood'].includes(s.k))continue;
+  const row=merged[date]??={};
+  const k={water:'water',weight:'kg',sleep:'sleep',mood:'mood'}[s.k];
+  row[k]=['sleep','water'].includes(k)?(totals[date+k]=(totals[date+k]||0)+s.v):s.v;
+ }
+ for(const [date,r] of Object.entries(merged).sort()){
   if(date.length===10&&Object.keys(r).length){
    add('daily',{date,weight_kg:r.kg,sleep_hours:r.sleep,mood:r.mood,meal_count:r.meals,energy_kcal:r.kcal,protein_g:r.protein,water_ml:r.water,screen_minutes:r.screen,breakfast_before_scrolling:r.h0,packed_snack:r.h1,social_contact:r.h2,evening_hygiene:r.h3,notes:r.note,food_and_digestion:r.food});
    if([r.work,r.min,r.km,r.effort,r.sets,r.skills].some(Boolean))add('training',{date,session:r.work,duration_minutes:r.min,distance_km:r.km,effort:r.effort,sets:r.sets,practice:r.skills});
@@ -32,3 +50,4 @@ function exportData(db,cats,type){
  a.download='CalGrow-'+type+'-'+new Date().toISOString().slice(0,10)+(json?'.json':'.csv');
  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
 }
+

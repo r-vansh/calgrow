@@ -1,5 +1,5 @@
 const badge=document.createElement('button');
-badge.style.cssText='position:fixed;bottom:max(5px,env(safe-area-inset-bottom));right:8px;z-index:999999;border:none;border-radius:14px;background:#163e36;color:white;padding:5px 10px;font:12px system-ui';
+badge.style.cssText='position:fixed;top:max(2px,env(safe-area-inset-top));right:8px;z-index:999999;border:none;border-radius:14px;background:#163e36;color:white;padding:5px 10px;font:12px system-ui';
 document.body.append(badge);
 const show=t=>badge.textContent=t;
 const keys={notes:'vr-fieldnotes-1',journal:'morsel_journal.json'};
@@ -26,8 +26,8 @@ async function sync(){
     localStorage.setItem(meta,JSON.stringify({version:remote.version,raw}));
     if(raw!==local){
      localStorage.setItem(key,raw);
-     if(ready&&name==='notes'&&window.refreshNotes)window.refreshNotes();
-     if(ready&&name==='journal'&&!window.refreshNotes)location.reload();
+     
+     if(ready)location.reload();
     }
    }
   }
@@ -64,4 +64,5 @@ login().catch(()=>show('Sign-in failed · reload'));
 setInterval(()=>{if(!document.hidden)sync()},12000);
 document.addEventListener('visibilitychange',sync);
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+
 
