@@ -5,8 +5,19 @@ badge.className='sync-notice';
 badge.setAttribute('aria-live','polite');
 document.body.append(badge);
 let syncStatus='connecting', noticeTimer;
+const syncKey=()=> 'calgrow-last-sync:'+user;
+window.calgrowSyncTime=()=>user ? get(syncKey()) || '' : '';
+window.calgrowSyncState=()=>busy ? 'saving' : syncStatus;
+const notifySync=()=>window.dispatchEvent(new Event('calgrow-sync'));
+window.calgrowSyncNow=()=>{
+ if(collision){badge.click();return}
+ if(!user||busy)return;
+ clearTimeout(timer);
+ sync();
+};
 function show(status) {
  syncStatus=status;
+ notifySync();
  if (status==='saving') return;
  const previous=badge.dataset.state;
  if (status==='synced' && (!previous || previous==='synced')) return;
@@ -35,6 +46,7 @@ function syncBase(meta){
 async function sync(){
  if(!user||busy||collision)return;
  busy=true;
+ notifySync();
  try{
   const current=await versions();
   for(const [name,key] of Object.entries(keys)){
@@ -64,10 +76,12 @@ async function sync(){
     }
    }
   }
+  if(!dirty)localStorage.setItem(syncKey(),new Date().toISOString());
   show(dirty?'saving':'synced');
  }catch{show('offline')}
  finally{
   busy=false;
+  notifySync();
   if(!ready){ready=true;window.startApp()}
   if(dirty){dirty=false;queueMicrotask(sync)}
  }
@@ -90,6 +104,7 @@ Storage.prototype.setItem=function(k,v){
  original.call(this,k,v);
  if(user&&Object.values(keys).includes(k)&&!collision){
   show('saving');clearTimeout(timer);
+  if(busy){dirty=true;return}
   timer=setTimeout(()=>busy?dirty=true:sync(),350);
  }
 };
