@@ -1,6 +1,7 @@
 function exportData(db,cats,type){
  const journal=JSON.parse(localStorage.getItem('morsel_journal.json')||'null');
  const guide={dates:'Local YYYY-MM-DD or YYYY-MM. Journal timestamps as recorded.',money:'INR. eN = spending, bN = budget, N indexes categories from zero.',categories:cats,habits:['Breakfast before scrolling','Packed snack','Social contact','Evening hygiene'],nutrition:'kcal = energy, p/c/f = protein/carbs/fat in grams. Daily totals can include journal foods. Do not add both.',csv:'Blank means missing. Spreadsheet formula text is escaped. JSON retains original values.'};
+ const mealNames=new Map((journal?.mealTypes||[]).map(m=>[m.id,m.label]));
  const tables={};
  function add(k,row){(tables[k]??=[]).push(row)}
  const merged=structuredClone(db);
@@ -32,7 +33,7 @@ function exportData(db,cats,type){
   }
  }
  for(const [date,r] of Object.entries(journal?.days||{}).sort()){
-  for(const e of r.entries||[])add('foods',{date,id:e.id,timestamp:e.at,meal:e.meal,name:e.name,food_id:e.foodId,quantity:e.qty,unit:e.unit,grams:e.g,energy_kcal:e.n?.kcal,protein_g:e.missing?.includes('P')?null:e.n?.p,carbs_g:e.missing?.includes('C')?null:e.n?.c,fat_g:e.missing?.includes('F')?null:e.n?.f,source:e.source,recipe:e.recipe});
+  for(const e of r.entries||[])add('foods',{date,id:e.id,timestamp:e.at,meal:mealNames.get(e.meal)??e.meal,name:e.name,food_id:e.foodId,quantity:e.qty,unit:e.unit,grams:e.g,energy_kcal:e.n?.kcal,protein_g:e.missing?.includes('P')?null:e.n?.p,carbs_g:e.missing?.includes('C')?null:e.n?.c,fat_g:e.missing?.includes('F')?null:e.n?.f,source:e.source,recipe:e.recipe});
   for(const m of r.messages||[])add('messages',{date,id:m.id,timestamp:m.at,role:m.role,text:m.text,entry_ids:m.entries?.join('|')});
  }
  for(const s of journal?.samples||[])add('metrics',{id:s.id,timestamp:s.at,metric:s.k,value:s.v,metadata:JSON.stringify(s.m)});
