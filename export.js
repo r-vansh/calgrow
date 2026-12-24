@@ -15,6 +15,7 @@ function exportData(db,cats,type){
  const totals={};
  for(const s of journal?.samples||[]){
   const date=s.at.slice(0,10);
+  if(s.k==='supplement')add('supplements',{id:s.id,timestamp:s.at,name:s.m?.name,amount:s.v,unit:s.m?.unit});
   if(s.k==='workout')add('training',{date,session:s.m?.name||s.m?.type,duration_minutes:s.m?.min,active_kcal:s.v,rest_minutes:s.m?.restMin,session_effort:s.m?.sessionEffort,distance_km:s.m?.km,effort:s.m?.effort,sets:JSON.stringify(s.m?.sets),practice:JSON.stringify(s.m)});
   if(s.k==='waist')(merged[date.slice(0,7)]??={}).Waist=s.v;
   if(!['water','weight','sleep','mood'].includes(s.k))continue;
