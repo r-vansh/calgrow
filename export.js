@@ -32,10 +32,11 @@ function exportData(db,cats,type){
   }
  }
  for(const [date,r] of Object.entries(journal?.days||{}).sort()){
-  for(const e of r.entries||[])add('foods',{date,id:e.id,timestamp:e.at,meal:e.meal,name:e.name,food_id:e.foodId,quantity:e.qty,unit:e.unit,grams:e.g,energy_kcal:e.n?.kcal,protein_g:e.n?.p,carbs_g:e.n?.c,fat_g:e.n?.f,source:e.source,recipe:e.recipe});
+  for(const e of r.entries||[])add('foods',{date,id:e.id,timestamp:e.at,meal:e.meal,name:e.name,food_id:e.foodId,quantity:e.qty,unit:e.unit,grams:e.g,energy_kcal:e.n?.kcal,protein_g:e.missing?.includes('P')?null:e.n?.p,carbs_g:e.missing?.includes('C')?null:e.n?.c,fat_g:e.missing?.includes('F')?null:e.n?.f,source:e.source,recipe:e.recipe});
   for(const m of r.messages||[])add('messages',{date,id:m.id,timestamp:m.at,role:m.role,text:m.text,entry_ids:m.entries?.join('|')});
  }
  for(const s of journal?.samples||[])add('metrics',{id:s.id,timestamp:s.at,metric:s.k,value:s.v,metadata:JSON.stringify(s.m)});
+ for(const [food_id,units] of Object.entries(journal?.portions||{}))for(const [unit,grams] of Object.entries(units))add('portions',{food_id,unit,grams});
  const json=type==='json',rows=tables[type];
  if(!json&&!rows)return alert('No entries in this category yet.');
  function cell(v){

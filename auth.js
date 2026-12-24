@@ -34,10 +34,9 @@ async function login(){
   localStorage.setItem('calgrow-owner',owner);
  }
  if(!session){
-  if(!client){show('On this device only');window.startApp();return}
+  if(!client){window.startApp();return}
   if(localStorage.getItem('calgrow-guest')==='yes'){
-   switchCache('guest');show('Local only · Sign in');
-   badge.onclick=()=>{localStorage.removeItem('calgrow-guest');location.assign('./')};
+   switchCache('guest');
    window.startApp();return;
   }
   showLogin();
@@ -48,11 +47,11 @@ async function login(){
  client.auth.onAuthStateChange((event,s)=>{if(!s||s.user.id!==user)location.reload()});
  if(location.search.includes('code='))history.replaceState(null,'',location.pathname);
  window.calgrowAccount=session.user.email;
- window.signOutCalGrow=async()=>{   if(busy||collision||!badge.textContent.startsWith('Synced'))return alert('Wait for sync or resolve your conflict first.');
+ window.signOutCalGrow=async()=>{   if(busy||collision||syncStatus!=='synced')return alert('Wait for sync or resolve your conflict first.');
    for(const k of Object.values(keys))for(const suffix of ['','.sync','.conflict'])localStorage.removeItem(k+suffix);
    await client.auth.signOut({scope:'local'});
   };
- show('Connecting…');sync();
+ sync();
 }
 
 
