@@ -51,7 +51,9 @@ async function login(){
    for(const k of Object.values(keys))for(const suffix of ['','.sync','.conflict'])localStorage.removeItem(k+suffix);
    await client.auth.signOut({scope:'local'});
   };
- sync();
+ // Start the engine and asset downloads while sync prepares local storage.
+ window.calgrowInitialSync=sync();
+ window.startApp();
 }
 
 

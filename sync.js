@@ -43,6 +43,81 @@ function syncBase(meta){
  cachedBase.set(meta,{raw,value});
  return value;
 }
+// JSON object key order and whitespace can change between Dart and the server.
+// Preserve array order, nulls and types when comparing real journal contents.
+function sameData(a,b){
+ if(a===b)return true;
+ if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
+ const fields=Object.keys(a);
+ return fields.length===Object.keys(b).length &&
+   fields.every(k=>Object.hasOwn(b,k)&&sameData(a[k],b[k]));
+}
+// Never splice two versions of a log day: entries and messages reference
+// one another. Only combine whole days and whole saved-meal collections.
+function mergeJournal(base,local,cloud){
+ if(!base.version||!base.raw)return null;
+ const old=JSON.parse(base.raw), left=JSON.parse(local), right=JSON.parse(cloud);
+ if(![old,left,right].every(x=>x?.v===2&&x.days&&Array.isArray(x.savedMeals)))return null;
+ const result={...right,days:{...right.days}};
+ const sources=[];
+ for(const key of new Set([...Object.keys(left),...Object.keys(right)])){
+  if(key!=='days'&&key!=='savedMeals'&&!sameData(left[key],right[key]))return null;
+ }
+ function combine(target,a,b,previous,key,label){
+  if(sameData(a[key],b[key]))return true;
+  if(!Object.hasOwn(a,key)||!Object.hasOwn(b,key)||!Object.hasOwn(previous,key))return false;
+  if(sameData(a[key],previous[key]))sources.push(label+' from cloud');
+  else if(sameData(b[key],previous[key])){
+   target[key]=a[key];
+   sources.push(label+' from this device');
+  }else return false;
+  return true;
+ }
+ if(!combine(result,left,right,old,'savedMeals','Saved meals'))return null;
+ for(const day of new Set([...Object.keys(left.days),...Object.keys(right.days)])){
+  if(!/^\d{4}-\d\d-\d\d$/.test(day)||!combine(result.days,left.days,right.days,old.days,day,day))return null;
+ }
+ return sources.length?{raw:JSON.stringify(result),sources}:null;
+}
+function describeDifference(key,local,cloud){
+ const a=JSON.parse(local), b=JSON.parse(cloud);
+ const fields=(x,y)=>[...new Set([...Object.keys(x),...Object.keys(y)])]
+   .filter(k=>!sameData(x[k],y[k]));
+ const summary=fields(a,b);
+ const describe=items=>items.slice(0,6).join(', ')+(items.length>6?' …':'');
+ if(key===keys.notes)return 'Planner records that differ: '+describe(summary);
+ const counts=x=>Object.values(x.days||{}).reduce((n,d)=>n+(d.entries?.length||0),0)+
+   ' food entries, '+(x.samples?.length||0)+' measurements and activities';
+ const days=fields(a.days||{},b.days||{}).sort().reverse();
+ const lines=['This device: '+counts(a),'Cloud: '+counts(b),'Different sections: '+describe(summary)];
+ function compareRecords(title,left=[],right=[]){
+  if(sameData(left,right))return;
+  const byId=list=>new Map(list.map(r=>[r.id,r]));
+  const l=byId(left),r=byId(right);
+  let changes=0;
+  for(const id of new Set([...l.keys(),...r.keys()])){
+   const x=l.get(id),y=r.get(id);
+   if(sameData(x,y))continue;
+   changes++;
+   const name=x?.name||y?.name||x?.mealName||y?.mealName||id;
+   const detail=!x?'cloud only':!y?'device only':fields(x,y).map(k=>{
+    if(['qty','unit','g','meal','name','at'].includes(k))return k+' '+x[k]+' → '+y[k];
+    if(k==='items')return 'ingredients ('+x.items.length+' / '+y.items.length+')';
+    return k;
+   }).join(', ');
+   lines.push(title+' · '+name+' — '+detail);
+  }
+  if(!changes)lines.push(title+' — order differs');
+ }
+ compareRecords('Saved meal',a.savedMeals,b.savedMeals);
+ for(const day of days){
+  const x=a.days?.[day],y=b.days?.[day];
+  if(!x||!y){lines.push(day+(x?' — device only':' — cloud only'));continue;}
+  compareRecords(day+' food',x.entries,y.entries);
+  compareRecords(day+' message',x.messages,y.messages);
+ }
+ return lines.join('\n');
+}
 async function sync(){
  if(!user||busy||collision)return;
  busy=true;
@@ -58,10 +133,18 @@ async function sync(){
    const remote=version===(base.version||'')&&local!==null?{version,value:null}:name==='journal'&&local!==null?await pullJournal(base,version):await database(name);
    local=get(key);
    const raw=remote.value?JSON.stringify(remote.value):null;
-   const changed=local!==null && local!==base.raw;
+   let changed=local!==null && local!==base.raw;
+   if(changed && raw && local!==raw && remote.version!==(base.version||'')){
+    const value=JSON.parse(local);
+    if(sameData(value,remote.value)){
+     localStorage.setItem(meta,JSON.stringify({version:remote.version,raw:local}));
+     continue;
+    }
+    if(base.raw && sameData(value,JSON.parse(base.raw)))changed=false;
+   }
    if(changed&&local!==raw){
     if(remote.version!==(base.version||'')){
-     collision={key,meta,raw,version:remote.version};
+     collision={key,meta,raw,version:remote.version,base};
      show('conflict');return;
     }
     show('saving');
@@ -70,7 +153,7 @@ async function sync(){
    }else if(raw){
     localStorage.setItem(meta,JSON.stringify({version:remote.version,raw}));
     if(raw!==local){
-     localStorage.setItem(key,raw);
+     original.call(localStorage,key,raw);
      
      if(ready)location.reload();
     }
@@ -82,19 +165,72 @@ async function sync(){
  finally{
   busy=false;
   notifySync();
-  if(!ready){ready=true;window.startApp()}
+  ready=true;
   if(dirty){dirty=false;queueMicrotask(sync)}
  }
 }
-badge.onclick=()=>{
+function reviewConflict(summary,merge){
+ return new Promise(resolve=>{
+  const dialog=document.createElement('dialog');
+  dialog.className='sync-review';
+  dialog.setAttribute('aria-label','Review sync conflict');
+  function add(tag,text){
+   const element=document.createElement(tag);
+   element.textContent=text;
+   dialog.append(element);
+   return element;
+  }
+  add('h2','Review sync conflict');
+  add('p','Values are shown from this device → cloud. Sync is paused.');
+  add('section',summary);
+  if(merge)add('p','Merge will use:\n'+merge.sources.join('\n'));
+  else add('p','No safe merge found. Choosing a copy replaces the other version.');
+  const cancel=add('button','Cancel · keep both');
+  cancel.autofocus=true;
+  cancel.onclick=()=>dialog.close();
+  if(merge)add('button','Merge changes').onclick=()=>dialog.close('MERGE');
+  for(const [value,label,warning] of [
+   ['CLOUD','Use cloud copy','Replace the data on this device with the cloud copy?'],
+   ['LOCAL','Use this device','Replace the cloud copy with the data on this device?']
+  ])add('button',label).onclick=()=>{if(confirm(warning))dialog.close(value)};
+  dialog.onclose=()=>{dialog.remove();resolve(dialog.returnValue)};
+  document.body.append(dialog);
+  dialog.showModal();
+ });
+}
+badge.onclick=async()=>{
  if(collision){
-  const {key,meta,raw,version}=collision;
-  const choice=prompt('Both devices edited '+key+'. Type CLOUD to load the other device or LOCAL to replace its copy. Cancel to leave both unchanged.');
-  if(!['CLOUD','LOCAL'].includes(choice))return;
-  localStorage.setItem(key+'.conflict',choice==='CLOUD'?get(key):raw);
-  localStorage.setItem(meta,JSON.stringify({version,raw}));
-  if(choice==='CLOUD'){localStorage.setItem(key,raw);location.reload();return}
-  collision=null;
+  const current=collision;
+  const {key,meta,raw,version}=current;
+  const local=get(key);
+  if(!raw||!local)return alert('A copy is missing. Neither copy has been replaced.');
+  const summary=describeDifference(key,local,raw);
+  const merge=key===keys.journal?mergeJournal(current.base,local,raw):null;
+  const choice=await reviewConflict(summary,merge);
+  if(!choice||current!==collision)return;
+  try{
+   const latest=await versions();
+   if(current!==collision)return;
+   if(get(key)!==local||latest[key===keys.notes?'notes':'journal']!==version){
+    alert('The data changed. Review the latest copies before deciding.');
+    collision=null;
+    return sync();
+   }
+   if(choice==='MERGE'&&merge){
+    localStorage.setItem(key+'.conflict.'+version,JSON.stringify({local,cloud:raw}));
+    original.call(localStorage,key,merge.raw);
+    localStorage.setItem(meta,JSON.stringify({version,raw}));
+    location.reload();return;
+   }
+   localStorage.setItem(key+'.conflict',choice==='CLOUD'?local:raw);
+   if(choice==='CLOUD'){
+    original.call(localStorage,key,raw);
+    localStorage.setItem(meta,JSON.stringify({version,raw}));
+    location.reload();return;
+   }
+   localStorage.setItem(meta,JSON.stringify({version,raw}));
+   collision=null;
+  }catch{alert('Could not verify or back up both copies. Sync is paused.');return}
  }
  sync()
 };
