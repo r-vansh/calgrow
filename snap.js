@@ -1,6 +1,6 @@
 function snapWorker(data, transfers = []) {
   return new Promise((resolve,reject) => {
-    const worker = new Worker('snap-worker.js',{type:'module'});
+    const worker = new Worker('snap-worker.js?v=cda3f969ef761d22',{type:'module'});
     const stop = () => {clearTimeout(timeout);worker.terminate();};
     const fail = () => {stop();reject(Error('Photo conversion failed'));};
     const timeout = setTimeout(fail,90000);
