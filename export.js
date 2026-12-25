@@ -34,7 +34,7 @@ function exportData(db,cats,type){
   }
  }
  for(const [date,r] of Object.entries(journal?.days||{}).sort()){
-  for(const e of r.entries||[])add('foods',{date,id:e.id,timestamp:e.at,meal:mealNames.get(e.meal)??e.meal,name:e.name,food_id:e.foodId,quantity:e.qty,unit:e.unit,grams:e.g,energy_kcal:e.n?.kcal,protein_g:e.missing?.includes('P')?null:e.n?.p,carbs_g:e.missing?.includes('C')?null:e.n?.c,fat_g:e.missing?.includes('F')?null:e.n?.f,source:e.source,recipe:e.recipe});
+  for(const e of r.entries||[])add('foods',{date,id:e.id,timestamp:e.at,meal:mealNames.get(e.meal)??e.meal,name:e.name,food_id:e.foodId,quantity:e.qty,unit:e.unit,grams:e.g,energy_kcal:e.n?.kcal,protein_g:e.missing?.includes('P')?null:e.n?.p,carbs_g:e.missing?.includes('C')?null:e.n?.c,fat_g:e.missing?.includes('F')?null:e.n?.f,source:e.source,recipe:e.recipe,barcode:e.barcode,nutrients:JSON.stringify(e.n?.extra)});
   for(const m of r.messages||[])add('messages',{date,id:m.id,timestamp:m.at,role:m.role,text:m.text,entry_ids:m.entries?.join('|')});
  }
  for(const s of journal?.samples||[])add('metrics',{id:s.id,timestamp:s.at,metric:s.k,value:s.v,metadata:JSON.stringify(s.m)});

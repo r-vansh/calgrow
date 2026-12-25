@@ -1,0 +1,99 @@
+<!doctype html><meta charset="utf-8">
+<script src="digits.js?v=1"></script>
+<script>
+// Opaque sandbox: the decoder cannot access the app's storage or session.
+function library(url) {
+  return new Promise((resolve,reject)=>{
+    const el=document.createElement('script');
+    el.onload=resolve;el.onerror=reject;el.src=url;document.head.append(el);
+  });
+}
+function canvas(w,h){
+ const c=document.createElement('canvas');
+ c.width=Math.ceil(w);c.height=Math.ceil(h);return c;
+}
+// Locate rows of closely spaced, alternating vertical bars.
+function locate(c){
+ const w=c.width,h=c.height,ctx=c.getContext('2d',{willReadFrequently:true});
+ const data=ctx.getImageData(0,0,w,h).data;
+ const rows=[];
+ for(let y=1;y<h-1;y+=3){
+   let start=-1,last=-1,count=0;
+   const save=()=>{if(count>=32&&last-start>=65)rows.push({y,x:start,right:last,count})};
+   for(let x=2;x<w;x++){
+     const i=(w*y+x)*4;
+     if(Math.abs(data[i+1]-data[i-7])<52)continue;
+     if(x-last>Math.max(16,w*.038)){save();count=0;}
+     if(!count)start=x;
+     last=x;count++;x+=2;
+   }
+   save();
+ }
+ if(!rows.length)return;
+ const best=rows.reduce((a,b)=>a.count>b.count?a:b);
+ const width=best.right-best.x;
+ const aligned=rows.filter(r=>Math.abs(r.x-best.x)<width*.13&&Math.abs(r.right-best.right)<width*.13&&Math.abs(r.y-best.y)<width*.85);
+ let bottom=best.y,top=best.y;
+ for(const r of aligned.slice().reverse())if(r.y<top&&top-r.y<=6)top=r.y;
+ for(const r of aligned)if(r.y>bottom&&r.y-bottom<=6)bottom=r.y;
+ if(bottom-top<9)return;
+ const crop=(y,height,scale)=>{
+   const pad=width*.12;
+   const out=canvas((width+2*pad)*scale,height*scale);
+   const g=out.getContext('2d');g.fillStyle='white';g.fillRect(0,0,out.width,out.height);
+   g.filter='grayscale(1) contrast(180%)';
+   g.drawImage(c,best.x-pad,y,width+2*pad,height,0,0,out.width,out.height);
+   return out;
+ };
+ const scale=Math.min(4,1150/width);
+ return {bars:crop(top,bottom-top+1,scale),digits:crop(bottom-width*.045,width*.20,scale)};
+}
+onmessage=async e=>{
+  if(e.source!==parent)return;
+  const {image,label}=e.data;
+  let worker,guess='',stage='image';
+  try{
+    let target=image;
+    if(!label){
+      const bitmap=await createImageBitmap(image);
+      const full=canvas(bitmap.width,bitmap.height);
+      full.getContext('2d',{willReadFrequently:true}).drawImage(bitmap,0,0);bitmap.close();
+      const region=locate(full);
+      if(region){
+        try{guess=printedDigits(region.digits)}catch{}
+        parent.postMessage({preview:region.digits.toDataURL('image/jpeg',.87),guess},'*');
+      }
+      stage='decoder';
+      try{
+        await library('https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js');
+        const hints=new Map([[ZXing.DecodeHintType.TRY_HARDER,true],
+          [ZXing.DecodeHintType.POSSIBLE_FORMATS,['EAN_13','EAN_8','UPC_A','ITF'].map(k=>ZXing.BarcodeFormat[k])]]);
+        const reader=new ZXing.MultiFormatReader();
+        for(const source of [region?.bars,full]){
+          if(!source)continue;
+          try{
+            const lum=new ZXing.HTMLCanvasElementLuminanceSource(source);
+            const code=reader.decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(lum)),hints);
+            parent.postMessage({text:code.getText()},'*');return;
+          }catch{}
+        }
+      }catch{}
+      target=region?.digits||full;
+      if(/^(?:\d{8}|\d{12,14})$/.test(guess)){
+        parent.postMessage({text:'digits:'+guess},'*');return;
+      }
+    }
+    stage='reader';
+    await library('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');
+    worker=await Tesseract.createWorker('eng',1,{cacheMethod:'none'});
+    if(!label)await worker.setParameters({tessedit_char_whitelist:'0123456789',tessedit_pageseg_mode:target.height<target.width*.3?'7':'11'});
+    stage='recognition';
+    const result=await worker.recognize(target);
+    if(label){parent.postMessage({text:result.data.text},'*');return;}
+    const digits=result.data.text.split(/\n/).map(s=>s.replace(/\D/g,'')).find(s=>/^(?:\d{8}|\d{12,14})$/.test(s));
+    const partial=result.data.text.replace(/\D/g,'');
+    const suggestion=digits||guess||(partial.length>=4&&partial.length<=14?partial:'');
+    parent.postMessage(suggestion?{text:'digits:'+suggestion}:{error:'empty'},'*');
+  }catch{parent.postMessage({error:stage},'*')}
+  finally{await worker?.terminate()}
+};</script>
