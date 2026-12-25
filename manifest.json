@@ -4,9 +4,9 @@
   "description": "Track meals, movement and daily habits.",
   "start_url": "./",
   "scope": "./",
-  "display": "standalone",
-  "theme_color": "#f5f5f2",
-  "background_color": "#f5f5f2",
+  "display": "fullscreen",
+  "theme_color": "#ffefdd",
+  "background_color": "#ffefdd",
   "icons": [
     {"src": "calgrow-app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
     {"src": "calgrow-app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
