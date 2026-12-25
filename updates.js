@@ -1,7 +1,6 @@
 // Check the small launch document, never the full bundle, until it changes.
 (() => {
   const current = document.documentElement.dataset.release;
-  if (!current || current === 'local') return;
   let checking = false, lastCheck = 0, lastInput = 0, pending, retry, navigating = false;
   let photos = 0;
   const snap = window.snapAction;
@@ -12,6 +11,9 @@
   for (const event of ['pointerdown', 'keydown', 'input', 'wheel']) {
     window.addEventListener(event, () => { lastInput = Date.now(); }, {passive:true,capture:true});
   }
+  window.calgrowInteractionBusy = () => photos > 0 || Date.now() - lastInput < 4000 ||
+    !!document.activeElement?.matches('input,textarea,[contenteditable=true]');
+  if (!current || current === 'local') return;
   function apply() {
     clearTimeout(retry);
     if (!pending || navigating || document.hidden || !navigator.onLine) return;

@@ -51,8 +51,12 @@ async function login(){
    for(const k of Object.values(keys))for(const suffix of ['','.sync','.conflict'])localStorage.removeItem(k+suffix);
    await client.auth.signOut({scope:'local'});
   };
- // Start the engine and asset downloads while sync prepares local storage.
- window.calgrowInitialSync=sync();
+ // A returning account can read its local copy while versions are checked.
+ // switchCache has already removed any other user's data. First login and
+ // unsynced imports still wait for the initial download/conflict check.
+ const cached=get(keys.journal)!==null && get(keys.journal+'.sync')!==null && get(syncKey());
+ const initial=sync();
+ if(!cached)window.calgrowInitialSync=initial;
  window.startApp();
 }
 

@@ -46,14 +46,47 @@ async function pullJournal(base,current) {
  }
  return database('journal');
 }
+// Use this same versioned script in a short-lived worker. No credentials,
+// network calls or storage access are needed to compare the two snapshots.
+function compareSnapshots(before, after) {
+ const changes=journalDiff(JSON.parse(before),JSON.parse(after));
+ if(!changes.length)return [];
+ return JSON.stringify(changes).length<Math.min(100000,after.length*.7)?changes:null;
+}
+const deltaScript=typeof document==='undefined'?null:document.currentScript?.src;
+if(typeof document==='undefined'){
+ self.onmessage=({data})=>self.postMessage(compareSnapshots(data.before,data.after));
+}
+async function journalChanges(before,after){
+ if(!deltaScript||after.length+before.length<196608||typeof Worker==='undefined'){
+  return compareSnapshots(before,after);
+ }
+ let worker,timeout;
+ try{
+  worker=new Worker(deltaScript);
+  return await new Promise((resolve,reject)=>{
+   timeout=setTimeout(reject,8000);
+   worker.onmessage=event=>resolve(event.data);
+   worker.onerror=worker.onmessageerror=reject;
+   worker.postMessage({before,after});
+  });
+ }catch{
+  return compareSnapshots(before,after);
+ }finally{
+  clearTimeout(timeout);
+  worker?.terminate();
+ }
+}
 async function pushJournal(base,raw) {
  const next=crypto.randomUUID();
  let snapshot=raw,changes=[];
  if(base.version&&base.raw){
-   changes=journalDiff(JSON.parse(base.raw),JSON.parse(raw));
-   if(!changes.length)return base.version;
-   if(JSON.stringify(changes).length<Math.min(100000,raw.length*.7))snapshot=null;
-   else changes=[];
+   const diff=await journalChanges(base.raw,raw);
+   if(diff!==null){
+     if(!diff.length)return base.version;
+     snapshot=null;
+     changes=diff;
+   }
  }
  const {data,error}=await client.rpc('store_journal',{expected:base.version||null,next_version:next,changes,snapshot});
  if(!error&&data===next)return next;

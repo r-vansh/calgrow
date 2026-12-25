@@ -13,7 +13,7 @@ window.calgrowSyncNow=()=>{
  if(collision){badge.click();return}
  if(!user||busy)return;
  clearTimeout(timer);
- sync();
+ sync(true);
 };
 function show(status) {
  syncStatus=status;
@@ -118,8 +118,10 @@ function describeDifference(key,local,cloud){
  }
  return lines.join('\n');
 }
-async function sync(){
+let refreshRetry;
+async function sync(manual=false){
  if(!user||busy||collision)return;
+ clearTimeout(refreshRetry);
  busy=true;
  notifySync();
  try{
@@ -151,11 +153,20 @@ async function sync(){
     const version=name==='journal'?await pushJournal(base,local):await database(name,local,remote.version);
     localStorage.setItem(meta,JSON.stringify({version,raw:local}));
    }else if(raw){
+    // Never replace the live journal underneath an edit. Retry from fresh
+    // versions, so writes made in the meantime still go through conflict checks.
+    const inUse=ready||window.calgrowJournalOpened;
+    if(raw!==local && inUse && (dirty || document.hidden ||
+       (manual!==true && (!window.calgrowSafeToUpdate?.() || window.calgrowInteractionBusy?.())))){
+     syncStatus='pending';
+     refreshRetry=setTimeout(sync,10000);
+     return;
+    }
     localStorage.setItem(meta,JSON.stringify({version:remote.version,raw}));
     if(raw!==local){
      original.call(localStorage,key,raw);
      
-     if(ready)location.reload();
+     if(inUse){location.reload();return}
     }
    }
   }
