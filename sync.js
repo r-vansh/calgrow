@@ -13,7 +13,7 @@ window.calgrowSyncNow=()=>{
  if(collision){badge.click();return}
  if(!user||busy)return;
  clearTimeout(timer);
- sync(true);
+ sync(true).then(()=>window.checkBackups?.());
 };
 function show(status) {
  syncStatus=status;
@@ -171,6 +171,7 @@ async function sync(manual=false){
    }
   }
   if(!dirty)localStorage.setItem(syncKey(),new Date().toISOString());
+  if(!dirty)window.afterJournalSync?.();
   show(dirty?'saving':'synced');
  }catch{show('offline')}
  finally{

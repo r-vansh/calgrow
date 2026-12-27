@@ -102,7 +102,7 @@ async function syncedSnap(op, key, encoded) {
   const target = q => q.eq('owner_id', user).eq('day', day).eq('slot',slot);
   const bucket = client.storage.from('calgrow-snaps');
   const path = revision => user + '/' + revision + '.webp';
-  if (op === 'get') {
+  if (op === 'get' || op === 'export') {
     const {data,error} = await target(table().select('jpeg,revision')).single();
     if (error) throw error;
     let result = data.jpeg;
@@ -111,7 +111,7 @@ async function syncedSnap(op, key, encoded) {
       if (file.error) throw file.error;
       result = await snapBase64(file.data);
     }
-    snapRevisions.set(key, {revision:data.revision,legacy:!!data.jpeg});
+    if (op === 'get') snapRevisions.set(key, {revision:data.revision,legacy:!!data.jpeg});
     return result;
   }
   const old = snapRevisions.get(key);
@@ -134,9 +134,7 @@ async function syncedSnap(op, key, encoded) {
   }
   if (op === 'delete') snapRevisions.delete(key);
   else snapRevisions.set(key,{revision,legacy:false});
-  if (op !== 'add' && !old.legacy) {
-    await removeSnapFiles([old.revision]);
-  }
+  // Replaced and deleted revisions remain private until the recovery bin expires.
   return '';
 }
 

@@ -17,7 +17,7 @@
   function apply() {
     clearTimeout(retry);
     if (!pending || navigating || document.hidden || !navigator.onLine) return;
-    if (Date.now() - lastInput < 8000 || photos || busy || dirty || collision ||
+    if (Date.now() - lastInput < 8000 || photos || window.recoveryBusy || busy || dirty || collision ||
         (user && syncStatus !== 'synced') || !window.calgrowSafeToUpdate?.() ||
         document.activeElement?.matches('input,textarea,[contenteditable=true]')) {
       retry = setTimeout(apply, 5000);
