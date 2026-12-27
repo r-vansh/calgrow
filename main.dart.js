@@ -131845,7 +131845,7 @@ initializeLoadedHunk:function(a){var s=$__dart_deferred_initializers__[a]
 if(s==null){throw"DeferredLoading state error: code with hash '"+a+"' was not loaded"}initializeDeferredHunk(s)
 v.deferredInitialized[a]=true},
 deferredLibraryParts:{gym:[0]},
-deferredPartUris:["main.dart.js_1.part.js?v=896af52fcba60b7f"],
+deferredPartUris:["main.dart.js_1.896af52fcba60b7f.part.js"],
 deferredPartHashes:["IyXe1E7uMgsDQSH0DxHVUIccFtE="],
 typeUniverse:{eC:new Map(),tR:{},eT:{},tPV:{},sEA:[]},
 mangledGlobalNames:{j:"int",l:"double",dB:"num",e:"String",v:"bool",bD:"Null",T:"List",a_:"Object",ao:"Map",bq:"JSObject"},

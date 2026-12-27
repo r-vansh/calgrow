@@ -52,12 +52,61 @@ function sameData(a,b){
  return fields.length===Object.keys(b).length &&
    fields.every(k=>Object.hasOwn(b,k)&&sameData(a[k],b[k]));
 }
-// Never splice two versions of a log day: entries and messages reference
-// one another. Only combine whole days and whole saved-meal collections.
+// Allow independent food and measurement additions, never resurrect deletions.
+function mergeAdditions(old,left,right){
+ const omitLogs=({days,samples,...rest})=>rest;
+ if(!sameData(omitLogs(left),omitLogs(right)))return null;
+ const additions=(base,list)=>{
+  if(!Array.isArray(base)||!Array.isArray(list))return null;
+  const ids=new Set(base.map(x=>x.id));
+  if(ids.size!==base.length||list.some(x=>typeof x.id!=='string'||!x.id)||
+     new Set(list.map(x=>x.id)).size!==list.length||
+     !sameData(base,list.filter(x=>ids.has(x.id))))return null;
+  return list.filter(x=>!ids.has(x.id));
+ };
+ const food=sameData(old.samples,left.samples)?left:right;
+ const activity=food===left?right:left;
+ if(!sameData(old.samples,food.samples))return null;
+ const added=additions(old.samples,activity.samples);
+ if(!added?.length)return null;
+ const days={...food.days}, ids=new Set(added.map(x=>x.id)),linked=new Set();
+ let count=0;
+ for(const date of new Set([...Object.keys(old.days),...Object.keys(left.days),...Object.keys(right.days)])){
+  if(!/^\d{4}-\d\d-\d\d$/.test(date))return null;
+  const empty={entries:[],messages:[]};
+  if(Object.hasOwn(old.days,date)&&(!food.days[date]||!activity.days[date]))return null;
+  const base=old.days[date]??empty,a=food.days[date]??empty,b=activity.days[date]??empty;
+  if(sameData(a,base)&&sameData(b,base))continue;
+  if(![base,a,b].every(d=>Object.keys(d).every(k=>['entries','messages'].includes(k))))return null;
+  const entries=additions(base.entries,a.entries);
+  const fm=additions(base.messages,a.messages),am=additions(base.messages,b.messages);
+  if(!entries||!fm||!am||!sameData(base.entries,b.entries))return null;
+  const foods=new Set(entries.map(e=>e.id)),msgIds=new Set(a.messages.map(m=>m.id));
+  if(entries.some(e=>ids.has(e.id))||am.some(m=>msgIds.has(m.id))||
+     fm.some(m=>!(m.entries||[]).every(id=>foods.has(id))))return null;
+  for(const m of am){
+   if(!(m.entries||[]).every(id=>ids.has(id)))return null;
+   for(const id of m.entries||[])linked.add(id);
+  }
+  count+=entries.length;
+  const messages=[...a.messages,...am];
+  if(messages.some(m=>!Number.isFinite(Date.parse(m.at))))return null;
+  messages.sort((x,y)=>Date.parse(x.at)-Date.parse(y.at));
+  days[date]={entries:a.entries,messages};
+ }
+ if(!count||linked.size!==ids.size)return null;
+ const source=x=>x===left?'this device':'cloud';
+ return {raw:JSON.stringify({...food,days,samples:activity.samples}),sources:[
+  count+' new food '+(count===1?'entry':'entries')+' from '+source(food),
+  added.length+' new '+(added.length===1?'measurement or activity':'measurements or activities')+' from '+source(activity),
+  'Linked log messages from both copies'
+ ]};
+}
 function mergeJournal(base,local,cloud){
  if(!base.version||!base.raw)return null;
  const old=JSON.parse(base.raw), left=JSON.parse(local), right=JSON.parse(cloud);
  if(![old,left,right].every(x=>x?.v===2&&x.days&&Array.isArray(x.savedMeals)))return null;
+ if(!sameData(left.samples,right.samples))return mergeAdditions(old,left,right);
  const result={...right,days:{...right.days}};
  const sources=[];
  for(const key of new Set([...Object.keys(left),...Object.keys(right)])){
@@ -99,7 +148,10 @@ function describeDifference(key,local,cloud){
    const x=l.get(id),y=r.get(id);
    if(sameData(x,y))continue;
    changes++;
-   const name=x?.name||y?.name||x?.mealName||y?.mealName||id;
+   const row=x||y;
+   const name=title==='Measurement or activity'?
+    [row.at?.slice(0,16)?.replace('T',' '),row.m?.name||row.k,row.v].join(' · '):
+    x?.name||y?.name||x?.mealName||y?.mealName||id;
    const detail=!x?'cloud only':!y?'device only':fields(x,y).map(k=>{
     if(['qty','unit','g','meal','name','at'].includes(k))return k+' '+x[k]+' → '+y[k];
     if(k==='items')return 'ingredients ('+x.items.length+' / '+y.items.length+')';
@@ -110,6 +162,7 @@ function describeDifference(key,local,cloud){
   if(!changes)lines.push(title+' — order differs');
  }
  compareRecords('Saved meal',a.savedMeals,b.savedMeals);
+ compareRecords('Measurement or activity',a.samples,b.samples);
  for(const day of days){
   const x=a.days?.[day],y=b.days?.[day];
   if(!x||!y){lines.push(day+(x?' — device only':' — cloud only'));continue;}
