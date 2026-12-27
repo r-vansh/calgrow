@@ -43,6 +43,7 @@ async function login(){
   return;
  }
  user=session.user.id;
+ localStorage.removeItem('calgrow-sign-in-start');
  switchCache(user);
  client.auth.onAuthStateChange((event,s)=>{if(!s||s.user.id!==user)location.reload()});
  if(location.search.includes('code='))history.replaceState(null,'',location.pathname);

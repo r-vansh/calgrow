@@ -19,7 +19,44 @@ function showLogin(message=''){
  document.body.replaceChildren(main);
  const google=main.querySelector('#google'),guest=main.querySelector('#guest'),errorBox=main.querySelector('[role=alert]');
  const params=new URLSearchParams(location.search);
- if(params.has('error')||params.has('code')||location.hash.includes('error='))message='Sign-in wasn’t completed. Try again or continue on this device.';
+ const root=new URL('./',location.href).href;
+ const pending='calgrow-sign-in-start';
+ const returned=params.has('error')||params.has('code')||location.hash.includes('error=');
+ if(returned){
+   message='Sign-in didn’t finish. Open CalGrow in Chrome and sign in there, then return to the app.';
+   history.replaceState(null,'',root);
+ }
+ // Android may finish OAuth in a Chrome tab while the installed window sleeps.
+ // Only a persisted Supabase session can restart the normal account checks.
+ let restarting=false;
+ function resume(){
+   if(restarting||document.hidden||!main.isConnected||!client||user)return;
+   client.auth.getSession().then(({data})=>{
+     if(!data.session||restarting||!main.isConnected||user)return;
+     restarting=true;
+     location.replace(root);
+   }).catch(()=>{errorBox.textContent='Couldn’t read the saved session. Allow site storage in Chrome and retry.'});
+ }
+ if(client&&(!message||returned)){
+   client.auth.onAuthStateChange((event,s)=>{
+     if(s&&event==='SIGNED_IN')setTimeout(resume,0);
+   });
+   document.addEventListener('visibilitychange',resume);
+   window.addEventListener('focus',resume);
+   window.addEventListener('storage',e=>{if(e.key==='calgrow-auth'&&e.newValue)resume()});
+   resume();
+ }
+ if(!message && Date.now()-Number(get(pending))<600000)
+   message='Waiting for Google. If you’re back here, finish sign-in in Chrome.';
+ const browser=document.createElement('a');
+ browser.href=root;
+ browser.target='_blank';
+ browser.rel='noopener';
+ browser.textContent='Open CalGrow in browser';
+ browser.style.cssText='display:block;padding:12px;color:inherit;text-align:center';
+ if(matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches)
+   main.querySelector('.choices').after(browser);
+ if(!user)window.calgrowSafeToUpdate=()=>!google.disabled&&!returned;
  errorBox.textContent=message;
  if(get('calgrow-owner')==='guest')main.querySelector('.hint').textContent='Your local entries stay separate. To move them, export a backup in Planner → Data, then restore it after signing in.';
  guest.onclick=()=>{localStorage.setItem('calgrow-guest','yes');location.replace('./')};
@@ -29,12 +66,20 @@ function showLogin(message=''){
   label.textContent='Opening Google…';
   errorBox.textContent='';
   try{
-   const response=await fetch(config.url+'/auth/v1/settings',{headers:{apikey:config.key},signal:AbortSignal.timeout(10000)});
-   if(!response.ok||!(await response.json()).external?.google)throw Error();
-   const result=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:new URL('./',location.href).href}});
+   localStorage.setItem(pending,String(Date.now()));
+   const result=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:root}});
    if(result.error)throw result.error;
-  }catch{
-   errorBox.textContent='Couldn’t connect to Google. Check your connection and try again.';
+   setTimeout(()=>{
+     if(!main.isConnected)return;
+     resume();
+     google.disabled=guest.disabled=false;
+     label.textContent='Continue with Google';
+     errorBox.textContent='If Google didn’t open, sign in from Chrome and return here.';
+   },8000);
+  }catch(error){
+   errorBox.textContent=['SecurityError','QuotaExceededError'].includes(error?.name)
+     ? 'Chrome couldn’t save the sign-in request. Check site storage permissions and available space.'
+     : 'Couldn’t start Google sign-in. Try opening CalGrow in Chrome.';
    google.disabled=guest.disabled=false;
    label.textContent='Continue with Google';
   }
