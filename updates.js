@@ -1,3 +1,23 @@
+// A short foreground cue. Audio is only initialized from a user gesture.
+let gymAudio;
+window.calgrowGymAlert = prepare => {
+  try {
+    if (prepare) {
+      gymAudio ??= new AudioContext();
+      if (gymAudio.state === 'suspended') gymAudio.resume().catch(()=>{});
+      return;
+    }
+    navigator.vibrate?.(150);
+    if (gymAudio?.state !== 'running') return;
+    const signal = gymAudio.createOscillator(), gain = gymAudio.createGain();
+    const now = gymAudio.currentTime;
+    signal.frequency.value = 840;
+    gain.gain.setValueAtTime(0.06, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+    signal.connect(gain).connect(gymAudio.destination);
+    signal.start(); signal.stop(now + 0.24);
+  } catch (_) { /* Browser audio and vibration are optional. */ }
+};
 // Check the small launch document, never the full bundle, until it changes.
 (() => {
   const current = document.documentElement.dataset.release;
